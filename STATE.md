@@ -97,9 +97,25 @@ python train.py --data libritts --content-source hubert --speaker-source xtts --
 - Restarting the session kills background jobs. The feature cache is resumable; training is not
   (the batch scripts do not pass `--resume`).
 
-## Next step proposed (not yet done)
+## Priorities now
 
-Write `decision5.md`: record the 12k result, the dead discriminator, and pick between
-(a) revive the GAN (R1 / spectral norm) or (b) commit to a reconstruction-only objective and move the
-effort to `lambda-spk` for timbre. Then run one short run (800 utt, 6 epochs, ~18 min) to test the
-chosen branch before another long run.
+1. Timbre: `--lambda-spk 0.5` resumed from `checkpoints_12k\latest.pt` (~1,7 h). Only failing
+   decision4 gate (SECS 0,461 vs source 0,515).
+2. Voicing/F0: voiced fraction 0,0116 vs 0,3218; F0 tracker sees ~500 Hz noise.
+3. Band 4-6 kHz excess (3,4x real) — recheck after 1 and 2.
+
+## Update — GAN ablation (decision5.md)
+
+`lambda_adv 0 --lambda-fm 0` vs the identical config with the GAN, 800 utterances:
+
+| epoch | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| no GAN | 40,745 | 41,483 | 38,348 | **37,814** | 38,657 | 38,554 |
+| GAN | 41,142 | 41,569 | 38,424 | 37,897 | 38,671 | 38,555 |
+
+Best 37,814 vs 37,897 dB, final epoch apart by 0,001 dB → **the adversarial branch contributes nothing**
+in this configuration. The model is effectively a reconstruction autoencoder (mel + cepstral + detail).
+
+The 12k control (`checkpoints_it6\C2`, `logs\it6_C2.log`, ~3,5 h) was still training at handoff time.
+Its pre-committed interpretation is in `decision5.md` §3 — do not refit the story to its outcome.
+
