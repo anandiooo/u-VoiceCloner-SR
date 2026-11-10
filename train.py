@@ -218,6 +218,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     optim.add_argument("--lr-min", type=float, default=1e-5, help="cosine-decay floor for the learning rate")
     optim.add_argument("--grad-clip", type=float, default=1.0, help="max grad norm (0 disables)")
     optim.add_argument("--grad-accum", type=int, default=1, help="micro-batches per optimizer step")
+    optim.add_argument(
+        "--lr-d",
+        type=float,
+        default=None,
+        help=(
+            "learning rate for the discriminator (default: same as --lr). Lower it when D wins "
+            "outright, e.g. --lr-d 5e-5"
+        ),
+    )
+    optim.add_argument(
+        "--r1",
+        type=float,
+        default=0.0,
+        help=(
+            "R1 gradient penalty weight on real samples (0 = off). Stops the discriminator from "
+            "reaching a perfectly confident state, which is what killed the adversarial term"
+        ),
+    )
+    optim.add_argument(
+        "--d-noise",
+        type=float,
+        default=0.0,
+        help="instance noise (std) added to real and fake mel before the discriminator (0 = off)",
+    )
     optim.add_argument("--no-spectral-norm", action="store_true", help="disable spectral norm on the discriminator")
     optim.add_argument("--no-f0", action="store_true", help="do not feed the pitch (F0) stream to the generator")
     optim.add_argument("--resume", default=None, help="checkpoint to continue from (nothing else is reset)")
@@ -291,6 +315,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--grad-accum must be >= 1")
     if args.d_every < 1:
         parser.error("--d-every must be >= 1")
+    if args.lr_d is not None and args.lr_d <= 0:
+        parser.error("--lr-d must be > 0")
+    if args.r1 < 0 or args.d_noise < 0:
+        parser.error("--r1 and --d-noise must be >= 0")
     if args.early_stop_patience < 0:
         parser.error("--early-stop-patience must be >= 0")
     if args.val_every < 0:
@@ -618,6 +646,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Generator     : {count_parameters(generator):,} trainable parameters")
     print(f"Discriminator : {count_parameters(discriminator):,} trainable parameters")
     probe_state = f"lambda_spk={args.lambda_spk}" if args.lambda_spk > 0 else "OFF (--lambda-spk 0)"
+    print(f"D stabilisers : lr_d={args.lr if args.lr_d is None else args.lr_d:g} r1={args.r1:g} instance_noise={args.d_noise:g}")
     print(f"Adversarial   : {args.loss}   D updated every {args.d_every} step(s)   "
           f"early-stop patience={args.early_stop_patience} (val MCD)")
     print(f"Best ckpt by  : {'val MCD' if args.val_every > 0 else 'training G loss (no validation configured)'}")
@@ -633,7 +662,8 @@ def main(argv: list[str] | None = None) -> int:
 
     betas = (args.beta1, args.beta2)
     opt_g = torch.optim.AdamW(generator.parameters(), lr=args.lr, betas=betas, weight_decay=args.weight_decay)
-    opt_d = torch.optim.AdamW(discriminator.parameters(), lr=args.lr, betas=betas, weight_decay=args.weight_decay)
+    lr_d = args.lr if args.lr_d is None else args.lr_d
+    opt_d = torch.optim.AdamW(discriminator.parameters(), lr=lr_d, betas=betas, weight_decay=args.weight_decay)
     opt_p = torch.optim.AdamW(probe.parameters(), lr=args.lr, betas=betas, weight_decay=args.weight_decay)
     detail_loss = SpectralDetailLoss()
 
@@ -701,7 +731,26 @@ def main(argv: list[str] | None = None) -> int:
             real_logits = discriminator(mel_target)
             loss_d = adversarial_d_loss(real_logits, fake_logits, args.loss)
 
-            update_d = (step % args.d_every == 0) or (step == steps_per_epoch)
+            # A discriminator that separates real from fake perfectly gives the generator a constant,
+            # uninformative gradient: on the 12k run D loss hit 0.0000 and the adversarial term pinned
+            # at +0.5000 (the LSGAN ceiling). These two stabilisers keep the game alive.
+            d_active = args.lambda_adv > 0.0 or args.lambda_fm > 0.0
+            update_d = d_active and ((step % args.d_every == 0) or (step == steps_per_epoch))
+            if update_d and (args.d_noise > 0.0 or args.r1 > 0.0):
+                real_in = mel_target.detach()
+                fake_in = mel_fake.detach()
+                if args.d_noise > 0.0:
+                    # instance noise: blurs the two distributions so D cannot become overconfident
+                    real_in = real_in + torch.randn_like(real_in) * args.d_noise
+                    fake_in = fake_in + torch.randn_like(fake_in) * args.d_noise
+                real_in.requires_grad_(args.r1 > 0.0)
+                d_fake = discriminator(fake_in)
+                d_real = discriminator(real_in)
+                loss_d = adversarial_d_loss(d_real, d_fake, args.loss)
+                if args.r1 > 0.0:
+                    # R1: penalise the gradient of D on real data -> zero-centred gradient penalty
+                    grads = torch.autograd.grad(d_real.sum(), real_in, create_graph=True)[0]
+                    loss_d = loss_d + 0.5 * args.r1 * grads.flatten(1).pow(2).sum(1).mean()
             if update_d:
                 opt_d.zero_grad(set_to_none=True)
                 (loss_d / args.grad_accum).backward()
