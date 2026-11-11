@@ -9,7 +9,7 @@ It builds a mock dataset, the AdaIN Generator and the PatchGAN Discriminator, th
 
 Losses
 ------
-Discriminator: adversarial loss only (Hinge or LSGAN, selected with ``--loss``).
+Discriminator: adversarial loss only (Hinge, LSGAN or RaLSGAN, selected with ``--loss``).
 Generator: adversarial + Mel reconstruction (L1) + feature matching.
 
 Loss selection follows the project's staging policy:
@@ -18,6 +18,12 @@ Loss selection follows the project's staging policy:
   model is still prone to collapse, which is exactly where mock-data training sits.
 * ``--loss lsgan`` -- later phase, once the model actually produces voice-like output and only
   needs smoothing. Least-squares gradients are gentler on small spectral discrepancies.
+* ``--loss ralsgan`` -- relativistic average LSGAN (decision6.md 4). LSGAN feeds the generator the
+  *absolute* score ``D(fake)``, so once D is confident the term saturates at 0.5 and the gradient
+  vanishes (measured: the 12k run pinned at +0.5000). RaLSGAN scores each sample *relative to the
+  other class's batch mean*, so the target keeps moving with the opponent and the generator keeps a
+  gradient even when D separates the two sets perfectly. Needs the real logits at the generator step,
+  which the forward it already performs provides.
 
 Everything here depends on ``torch`` only; no TTS / transformers imports.
 """
@@ -153,12 +159,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     optim.add_argument("--weight-decay", type=float, default=0.0)
     optim.add_argument(
         "--loss",
-        choices=("hinge", "lsgan"),
+        choices=("hinge", "lsgan", "ralsgan"),
         default="lsgan",
         help=(
             "adversarial objective. LSGAN (default) is non-saturating, so the generator keeps a gradient "
             "even when the discriminator is winning. Hinge saturates: with D loss ~0.05 it gave G exactly "
-            "zero gradient, which is what stalled earlier runs (see decision.md S1)"
+            "zero gradient, which is what stalled earlier runs (see decision.md S1). ralsgan is the "
+            "relativistic average variant: D scores real and fake *relative to each other*, so the target "
+            "moves with the opponent and G keeps a gradient even when D is perfectly confident "
+            "(decision6.md section 4)"
         ),
     )
     optim.add_argument("--lambda-adv", type=float, default=1.0)
@@ -340,20 +349,45 @@ def resolve_device(requested: str) -> torch.device:
 # losses
 # --------------------------------------------------------------------------------------
 def adversarial_d_loss(real_logits: torch.Tensor, fake_logits: torch.Tensor, kind: str) -> torch.Tensor:
-    """Discriminator adversarial loss (Hinge or LSGAN)."""
+    """Discriminator adversarial loss (Hinge, LSGAN or relativistic average LSGAN)."""
     if kind == "hinge":
         return F.relu(1.0 - real_logits).mean() + F.relu(1.0 + fake_logits).mean()
     if kind == "lsgan":
         return 0.5 * (real_logits - 1.0).pow(2).mean() + 0.5 * fake_logits.pow(2).mean()
+    if kind == "ralsgan":
+        # RaLSGAN (Jolicoeur-Martineau): push real *above the mean fake score* and fake *below the mean
+        # real score*. The opponent's mean is detached so each player only sees a constant offset.
+        real_mean = real_logits.mean()
+        fake_mean = fake_logits.mean()
+        return 0.5 * (real_logits - fake_mean.detach() - 1.0).pow(2).mean() + 0.5 * (
+            fake_logits - real_mean.detach() + 1.0
+        ).pow(2).mean()
     raise ValueError(f"unknown adversarial loss: {kind!r}")
 
 
-def adversarial_g_loss(fake_logits: torch.Tensor, kind: str) -> torch.Tensor:
-    """Generator adversarial loss: the generator wants ``fake`` to look real."""
+def adversarial_g_loss(
+    fake_logits: torch.Tensor, kind: str, real_logits: torch.Tensor | None = None
+) -> torch.Tensor:
+    """Generator adversarial loss: the generator wants ``fake`` to look real.
+
+    ``real_logits`` is only read by the relativistic variants, where G also needs the real batch mean
+    (it must be detached: the discriminator is a constant here, only G receives gradient).
+    """
     if kind == "hinge":
         return -fake_logits.mean()
     if kind == "lsgan":
         return 0.5 * (fake_logits - 1.0).pow(2).mean()
+    if kind == "ralsgan":
+        if real_logits is None:
+            raise ValueError("the ralsgan generator loss needs the real logits")
+        # mirror image of the D loss (decision6.md section 4 verbatim): G wants real to sit below the
+        # mean fake score and fake above the mean real score. Unlike LSGAN the target keeps moving, so
+        # it cannot saturate to a constant. Both real terms are detached -- only G gets gradient.
+        real = real_logits.detach()
+        fake_mean = fake_logits.mean()
+        return 0.5 * (real - fake_mean + 1.0).pow(2).mean() + 0.5 * (
+            fake_logits - real.mean() - 1.0
+        ).pow(2).mean()
     raise ValueError(f"unknown adversarial loss: {kind!r}")
 
 
@@ -779,9 +813,11 @@ def main(argv: list[str] | None = None) -> int:
             mel_pred = generator(content, speaker, f0)
             fake_logits, fake_features = discriminator.forward_features(mel_pred)
             with torch.no_grad():
-                _, real_features = discriminator.forward_features(mel_target)
+                # the logits come free with the feature maps this forward already produces; only the
+                # relativistic losses read them (ralsgan needs the real batch mean at the G step)
+                real_logits_ref, real_features = discriminator.forward_features(mel_target)
 
-            loss_adv = adversarial_g_loss(fake_logits, args.loss)
+            loss_adv = adversarial_g_loss(fake_logits, args.loss, real_logits_ref)
             loss_mel = F.l1_loss(mel_pred, mel_target)
             loss_fm = (
                 feature_matching_loss(real_features, fake_features)
