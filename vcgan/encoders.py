@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from dataset import CONTENT_DIM, SPEAKER_DIM
+from .dataset import CONTENT_DIM, SPEAKER_DIM
 
 __all__ = [
     "MockContentEncoder",

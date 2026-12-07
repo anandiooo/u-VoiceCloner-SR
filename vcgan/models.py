@@ -21,7 +21,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from features import F0_FEATURES
+from .features import F0_FEATURES
 
 __all__ = [
     "AdaIN1d",

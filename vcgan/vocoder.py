@@ -28,10 +28,10 @@ authority -- never hard-code these):
 CLI (self-check, no training required)::
 
     # inspect the checkpoint and round-trip a real audio file through mel -> vocoder -> wav
-    python vocoder.py --check jokowi.mp3 --out probe.wav
+    python -m vcgan.vocoder --check assets/audio/jokowi.mp3 --out probe.wav
 
     # just print the audio config of a checkpoint
-    python vocoder.py
+    python -m vcgan.vocoder
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def missing_checkpoint_help(model_dir: str | Path) -> str:
         f"    {DEFAULT_MODEL_DIR}/config.json\n"
         f"    {DEFAULT_MODEL_DIR}/model_file.pth\n"
         f"  and point --vocoder-dir at that folder (default: '{DEFAULT_MODEL_DIR}').\n"
-        f"  Verify the install with: python vocoder.py --check <any.wav> --out probe.wav\n"
+        f"  Verify the install with: python -m vcgan.vocoder --check <any.wav> --out probe.wav\n"
         f"  Nothing was downloaded automatically."
     )
 
@@ -300,7 +300,7 @@ def load_vocoder(
 ) -> HiFiGANVocoder | None:
     """Load the vocoder, or return ``None`` (after printing help) when the checkpoint is absent.
 
-    Returning ``None`` instead of raising keeps ``python train.py`` runnable before the checkpoint
+    Returning ``None`` instead of raising keeps ``python -m vcgan.train`` runnable before the checkpoint
     has been downloaded -- but it never substitutes a fake vocoder: audio rendering is simply
     disabled and the reason is printed.
     """

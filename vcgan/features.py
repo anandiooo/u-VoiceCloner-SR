@@ -55,7 +55,7 @@ CONTENT_DIM = 768  # HuBERT base / wav2vec 2.0 hidden size
 SPEAKER_DIM = 256  # d-vector size
 HUBERT_SR = 16000  # HuBERT is trained on 16 kHz audio (LibriTTS ships 24 kHz)
 
-DEFAULT_HUBERT_DIR = Path(__file__).resolve().parent / "pretrained" / "hubert-base-ls960"
+DEFAULT_HUBERT_DIR = Path(__file__).resolve().parents[1] / "pretrained" / "hubert-base-ls960"
 
 #: Where to get each HuBERT file, and the exact filenames `from_pretrained` expects.
 HUBERT_FILES: dict[str, str] = {

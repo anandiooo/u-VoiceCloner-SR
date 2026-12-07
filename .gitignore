@@ -1,21 +1,24 @@
-coqui-ai-TTS/*
-checkpoints/*
-datasets/*
-eval_out/*
-vocoder_models/*
-pretrained/*
-*.tar.gz
-logs/*
-.reasonix/*
-samples/*
-**.wav
-preview_after/**
+# Python
 __pycache__/
 *.pyc
-*.log
-eval_out*/
-diagnose_out*/
+
+# External checkouts / downloaded weights and data
+coqui-ai-TTS/*
+pretrained/*
+vocoder_models/*
+datasets/*
+*.tar.gz
+
+# Run outputs
 checkpoints*/
-diagnosis*.md
-diagnose_out*
+logs/
+*.log
+samples/
+eval_out*/
 eval_*/
+diagnose_out*/
+preview_after/
+**.wav
+
+# Tools
+.reasonix/

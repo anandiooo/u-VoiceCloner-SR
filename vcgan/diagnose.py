@@ -31,10 +31,10 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from evaluate import load_generator_from_checkpoint, resolve_device
-from features import CONTENT_SOURCES, DEFAULT_HUBERT_DIR, SPEAKER_SOURCES, build_content_extractor, build_speaker_extractor
-from libritts import DEFAULT_ROOT, LibriTTSDataset, scan_split
-from vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
+from .evaluate import load_generator_from_checkpoint, resolve_device
+from .features import CONTENT_SOURCES, DEFAULT_HUBERT_DIR, SPEAKER_SOURCES, build_content_extractor, build_speaker_extractor
+from .libritts import DEFAULT_ROOT, LibriTTSDataset, scan_split
+from .vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
 
 __all__ = ["analyse_audio", "analyse_mel", "main"]
 

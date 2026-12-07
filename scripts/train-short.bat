@@ -1,7 +1,7 @@
 @echo off
 setlocal enableextensions
 REM ==========================================================================
-REM  train-short.bat  -  quick real-data run, mainly to prove the pipeline
+REM  scripts\2  -  quick real-data run, mainly to prove the pipeline
 REM                       works end to end (~10-15 min on this CPU)
 REM
 REM  data    : 400 utterances from LibriTTS train-clean-100
@@ -9,9 +9,9 @@ REM  features: real HuBERT (layer 9) content + XTTS v2's own 512-d speaker encod
 REM  mel     : from the installed HiFi-GAN vocoder's own AudioProcessor
 REM
 REM  Extra arguments are appended and override the defaults, e.g.
-REM      train-short.bat --epochs 4 --max-minutes 25
+REM      scripts\2 --epochs 4 --max-minutes 25
 REM ==========================================================================
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 REM --- interpreter (edit if the conda env moves) ---
 set "PY=C:\Users\NP25-1\AppData\Local\miniconda3\envs\speech_recog_aol\python.exe"
@@ -49,7 +49,7 @@ echo.
 
 REM python's stderr is merged and stringified so PowerShell does not wrap it in
 REM NativeCommandError records; Tee keeps the console live and writes the log.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u train.py --data libritts --content-source hubert --speaker-source xtts --segment-seconds 4.0 --batch-size 4 --d-every 1 --lambda-cep 5.0 --lambda-mel 10.0 --lambda-detail 2.0 --max-utterances 800 --epochs 4 --cache-dir datasets\cache\hubert-L9 --val-split dev-clean --val-every 1 --val-utterances 16 --render-every 1 --log-every 25 --save-dir checkpoints --max-minutes 10 %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u -m vcgan.train --data libritts --content-source hubert --speaker-source xtts --segment-seconds 4.0 --batch-size 4 --d-every 1 --lambda-cep 5.0 --lambda-mel 10.0 --lambda-detail 2.0 --max-utterances 800 --epochs 4 --cache-dir datasets\cache\hubert-L9 --val-split dev-clean --val-every 1 --val-utterances 16 --render-every 1 --log-every 25 --save-dir checkpoints --max-minutes 10 %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
 set "RC=%ERRORLEVEL%"
 
 echo.
@@ -61,7 +61,7 @@ echo   checkpoints\best.pt     model with the best mean G loss
 echo   %LOG%
 echo.
 echo Evaluate on unseen speakers with evaluate.py, e.g.:
-echo   python evaluate.py --checkpoint checkpoints\best.pt --split test-clean --max-utterances 50 --require-enrollment --segment-seconds 4.0 --out-dir eval_out
+echo   python -m vcgan.evaluate --checkpoint checkpoints\best.pt --split test-clean --max-utterances 50 --require-enrollment --segment-seconds 4.0 --out-dir eval_out
 echo --------------------------------------------------------------------------
 endlocal
 exit /b %RC%

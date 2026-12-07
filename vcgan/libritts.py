@@ -38,7 +38,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from features import (
+from .features import (
     ContentExtractor,
     SpeakerExtractor,
     build_content_extractor,
@@ -57,7 +57,7 @@ __all__ = [
     "split_summary",
 ]
 
-DEFAULT_ROOT = Path(__file__).resolve().parent / "datasets" / "libritts"
+DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "datasets" / "libritts"
 SPLITS = ("train-clean-100", "dev-clean", "test-clean")
 
 _UTT_RE = re.compile(r"^(\d+)_(\d+)_(\d+)_(\d+)$")
@@ -282,7 +282,7 @@ class LibriTTSDataset(Dataset[LibriTTSSample]):
         """Path of this utterance's cached features, or ``None`` when caching is off/missing."""
         if self.cache_dir is None:
             return None
-        from cache import cache_file
+        from .cache import cache_file
 
         path = cache_file(self.cache_dir, item.split, item, self.content_source, self.hubert_layer)
         return path if path.is_file() else None

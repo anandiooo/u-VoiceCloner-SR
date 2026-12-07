@@ -7,15 +7,34 @@ The final system will take *content* (what is said, from Coqui TTS) and deliver 
 The pipeline runs on **real data**: LibriTTS + LibriTTS-R is extracted under `datasets/libritts/`,
 the mel target comes from the **real pretrained HiFi-GAN vocoder**, the content features are **real
 HuBERT** (layer 9) and the speaker embeddings are **real resemblyzer d-vectors** — all installed and
-verified. `python train.py` with no arguments still runs the random-tensor shape test.
+verified. `python -m vcgan.train` with no arguments still runs the random-tensor shape test.
+
+## Project layout
+
+```
+code/
+├── vcgan/            Python package: features, models, losses, training, evaluation
+├── scripts/          Windows launchers (train-*.bat, build-cache.bat, eval.bat)
+├── docs/             design notes, plan, todo
+│   ├── decisions/    decision1.md … decision6.md (experiment log, in order)
+│   └── diagnosis/    diagnosis reports
+├── examples/         coqui_tts_demo.py (standalone XTTS smoke test)
+├── assets/audio/     sample input audio
+├── STATE.md          current handoff state
+└── requirements.txt
+```
+
+Run every module from this folder as `python -m vcgan.<module>` (e.g. `python -m vcgan.train`).
+Data, checkpoints, logs and outputs (`datasets/`, `pretrained/`, `checkpoints*/`, `logs/`, `eval_out*/`)
+are created here and git-ignored.
 
 ## Run it: pick a batch file
 
 | File | Data | Time on this CPU | Notes |
 |---|---|---|---|
-| `train-short.bat` | 400 utterances × 2 epochs | ~10 min | pipeline check; stops at `--max-minutes 10` |
-| `train-medium.bat` | 2,000 utterances × 2 epochs | ~1.3 h | asks for `YES` before starting |
-| `train-full.bat` | **all 33,232** utterances × 1 epoch | ~10 h | asks for `YES`; no resume exists |
+| `scripts/train-short.bat` | 400 utterances × 2 epochs | ~10 min | pipeline check; stops at `--max-minutes 10` |
+| `scripts/train-medium.bat` | 2,000 utterances × 2 epochs | ~1.3 h | asks for `YES` before starting |
+| `scripts/train-full.bat` | **all 33,232** utterances × 1 epoch | ~10 h | asks for `YES`; no resume exists |
 
 Double-click them, or run from a terminal. Each one: picks the conda interpreter, uses real
 HuBERT + resemblyzer + 4 s segments (batch 4), validates on `dev-clean` every epoch, renders a sample
@@ -23,16 +42,16 @@ wav, saves `checkpoints/latest.pt` + `best.pt`, tees everything to `logs/train-*
 exit code. **Any extra argument overrides the defaults**, e.g.
 
 ```powershell
-.\train-short.bat --epochs 4 --max-minutes 25
-.\train-medium.bat --segment-seconds 2 --epochs 6
-.\train-full.bat --max-utterances 8000
+.\scripts\train-short.bat --epochs 4 --max-minutes 25
+.\scripts\train-medium.bat --segment-seconds 2 --epochs 6
+.\scripts\train-full.bat --max-utterances 8000
 ```
 
 Edit the `PY=` line at the top of a file if your conda env lives elsewhere.
 
 ```
             ┌──────────────────┐
-  text ───► │  Coqui TTS       │ ──► reference audio            (existing, testing.py)
+  text ───► │  Coqui TTS       │ ──► reference audio            (existing, examples/coqui_tts_demo.py)
             └──────────────────┘
                                           │
   audio ───►┌────────────────────┐         │
@@ -52,7 +71,7 @@ pretrained HiFi-GAN**.
 ## Where do I see the sentence a sample is saying?
 
 There is **no TTS in this pipeline** — the audio you hear is converted *human speech* from LibriTTS
-(public-domain audiobook recordings). Coqui XTTS exists in `testing.py` but is not used by training or
+(public-domain audiobook recordings). Coqui XTTS exists in `examples/coqui_tts_demo.py` but is not used by training or
 evaluation. So the "input text" is the corpus transcript, and it is recorded in four places:
 
 | Where | What you get |
@@ -76,35 +95,35 @@ Two details that explain what you actually hear:
 
 | File | Contents |
 |---|---|
-| `libritts.py` | `LibriTTSDataset`, `scan_split`, `build_libritts_loader` — real LibriTTS/LibriTTS-R audio → `(content, speaker, mel)` |
-| `features.py` | content/speaker extractors: `mel-projection`/`mel-stats` (no weights needed) and `hubert`/`resemblyzer` (real, load from local paths) |
-| `dataset.py` | `MockVoiceConversionDataset`, `build_dataloader` — random tensors shaped like extracted speech features (`--data mock`) |
-| `encoders.py` | `MockContentEncoder`, `MockSpeakerEncoder` — placeholder front-end models used by the shape check |
-| `models.py` | `AdaIN1d`, `AdaINResBlock`, `Generator` (AdaIN timbre injection), `PatchDiscriminator` (PatchGAN) |
-| `vocoder.py` | `HiFiGANVocoder` — real pretrained Coqui HiFi-GAN (mel → waveform), mel extraction helper, CLI self-check |
-| `train.py` | Training loop (mock or LibriTTS), Hinge/LSGAN adversarial losses, mel-L1 + feature-matching losses, logging, checkpoints, wav rendering, `--val-every` validation |
-| `metrics.py` | Objective metrics: `mel_cepstral_distortion` (MCD, no weights needed) and `speaker_cosine_similarity` (SECS, needs resemblyzer) |
-| `evaluate.py` | Convert a held-out split with a trained checkpoint and report MCD/SECS; writes wavs + JSON/CSV report |
-| `preview.py` | Convert **one named utterance** next to its reference audio (`ref.wav` + `gen.wav` + meta) for honest A/B listening |
-| `plan.md` | The approved implementation plan (design rationale, contracts, migration path) |
-| `todo.md` | Status, the remaining downloads, open decisions |
+| `vcgan/libritts.py` | `LibriTTSDataset`, `scan_split`, `build_libritts_loader` — real LibriTTS/LibriTTS-R audio → `(content, speaker, mel)` |
+| `vcgan/features.py` | content/speaker extractors: `mel-projection`/`mel-stats` (no weights needed) and `hubert`/`resemblyzer` (real, load from local paths) |
+| `vcgan/dataset.py` | `MockVoiceConversionDataset`, `build_dataloader` — random tensors shaped like extracted speech features (`--data mock`) |
+| `vcgan/encoders.py` | `MockContentEncoder`, `MockSpeakerEncoder` — placeholder front-end models used by the shape check |
+| `vcgan/models.py` | `AdaIN1d`, `AdaINResBlock`, `Generator` (AdaIN timbre injection), `PatchDiscriminator` (PatchGAN) |
+| `vcgan/vocoder.py` | `HiFiGANVocoder` — real pretrained Coqui HiFi-GAN (mel → waveform), mel extraction helper, CLI self-check |
+| `vcgan/train.py` | Training loop (mock or LibriTTS), Hinge/LSGAN adversarial losses, mel-L1 + feature-matching losses, logging, checkpoints, wav rendering, `--val-every` validation |
+| `vcgan/metrics.py` | Objective metrics: `mel_cepstral_distortion` (MCD, no weights needed) and `speaker_cosine_similarity` (SECS, needs resemblyzer) |
+| `vcgan/evaluate.py` | Convert a held-out split with a trained checkpoint and report MCD/SECS; writes wavs + JSON/CSV report |
+| `vcgan/preview.py` | Convert **one named utterance** next to its reference audio (`ref.wav` + `gen.wav` + meta) for honest A/B listening |
+| `docs/plan.md` | The approved implementation plan (design rationale, contracts, migration path) |
+| `docs/todo.md` | Status, the remaining downloads, open decisions |
 | `datasets/libritts/` | Extracted corpus: `train-clean-100` (33,232 utts / 247 spk), `dev-clean` (5,736 / 40), `test-clean` (4,837 / 39) |
 
-Unrelated to this phase but kept in the repo: `testing.py` (Coqui XTTS voice-cloning smoke test),
-`test.py` (scratch), `coqui-ai-TTS/` (the TTS library checkout), sample audio files.
+Unrelated to this phase but kept in the repo: `examples/coqui_tts_demo.py` (Coqui XTTS voice-cloning smoke test),
+`coqui-ai-TTS/` (the TTS library checkout), sample input audio in `assets/audio/`.
 
 ## Real data (LibriTTS)
 
 ```powershell
 # 500 utterances, 4 epochs, ~4.5 min on CPU — real audio, real mel target, real HiFi-GAN rendering
-python train.py --data libritts --max-utterances 500 --epochs 4 --batch-size 8 --render-every 1
+python -m vcgan.train --data libritts --max-utterances 500 --epochs 4 --batch-size 8 --render-every 1
 ```
 
 **First full real run (verified, 8.9 min on CPU):** 4 s segments, real HuBERT + resemblyzer features,
 400 utterances/epoch, batch 4, `--max-minutes 9`:
 
 ```powershell
-python train.py --data libritts --content-source hubert --speaker-source resemblyzer `
+python -m vcgan.train --data libritts --content-source hubert --speaker-source resemblyzer `
     --segment-seconds 4.0 --batch-size 4 --max-utterances 400 --epochs 2 `
     --val-split dev-clean --val-every 1 --val-utterances 16 --render-every 1 --max-minutes 9
 # -> 200 steps in 531.8 s | mel L1 2.0475 -> 1.0202 | val MCD 47.411 -> 46.238 dB
@@ -123,7 +142,7 @@ What that path does differently from `--data mock`:
 * `content`/`speaker` come from `features.py`. Defaults (`mel-projection`, `mel-stats`) are deterministic
   functions of the real waveform with **no downloads needed**; the real HuBERT / d-vector extractors
   switch on with `--content-source hubert --speaker-source resemblyzer` once their weights are placed
-  (URLs and target folders in `todo.md` §1).
+  (URLs and target folders in `docs/todo.md` §1).
 
 Corpus facts: LibriTTS speaker ids are **disjoint** across splits (0 overlap train/test), so
 `test-clean` is a genuine unseen-speaker set and `dev-clean` is a clean validation set. Verified run
@@ -135,13 +154,13 @@ Training samples are a *random crop of a random utterance from the last batch*, 
 produce comparable files. Use this instead — same words, only the voice changes:
 
 ```powershell
-python preview.py --checkpoint checkpoints/best.pt --utt-id 1089_134686_000001_000001
+python -m vcgan.preview --checkpoint checkpoints/best.pt --utt-id 1089_134686_000001_000001
 # -> preview/<utt>_ref.wav  (real recording, centre crop)
 #    preview/<utt>_gen.wav  (model conversion of the same crop)
 #    preview/<utt>_meta.json (transcript, crop window, conditioning info)
 
 # zero-shot A->B: content from that utterance, voice from a different enrolment clip
-python preview.py --checkpoint checkpoints/best.pt --utt-id 1089_134686_000001_000001 `
+python -m vcgan.preview --checkpoint checkpoints/best.pt --utt-id 1089_134686_000001_000001 `
     --enrollment-utt 1089_134686_000032_000006
 ```
 
@@ -152,7 +171,7 @@ Run it per checkpoint with the same `--utt-id` and the comparison is finally mea
 During training, validate on held-out speakers:
 
 ```powershell
-python train.py --data libritts --max-utterances 2000 --epochs 20 `
+python -m vcgan.train --data libritts --max-utterances 2000 --epochs 20 `
     --val-split dev-clean --val-every 2 --val-utterances 40 --render-every 5
 # -> val dev-clean @epoch 2: MCD 46.244 dB | mel L1 1.3719  (40 utterances)
 ```
@@ -160,7 +179,7 @@ python train.py --data libritts --max-utterances 2000 --epochs 20 `
 After training, run a full conversion pass on the unseen-speaker split:
 
 ```powershell
-python evaluate.py --checkpoint checkpoints/best.pt --split test-clean `
+python -m vcgan.evaluate --checkpoint checkpoints/best.pt --split test-clean `
     --max-utterances 50 --require-enrollment --segment-seconds 4.0 `
     --out-dir eval_out --content-source hubert --speaker-source resemblyzer
 ```
@@ -199,7 +218,7 @@ around 0.7–0.9 for a convincing match.
 
 ```powershell
 # interpreter used by this project (see pyrightconfig.json)
-C:/Users/NP25-1/AppData/Local/miniconda3/envs/speech_recog_aol/python.exe train.py
+C:/Users/NP25-1/AppData/Local/miniconda3/envs/speech_recog_aol/python.exe -m vcgan.train
 ```
 
 Runs 20 epochs of mock training on CPU in ~3 minutes, prints a shape sanity check, a loss line
@@ -211,22 +230,22 @@ Useful flags:
 
 ```powershell
 # later-phase loss (smoothing) instead of the default hinge loss
-python train.py --loss lsgan
+python -m vcgan.train --loss lsgan
 
 # longer utterances / bigger batches
-python train.py --time-steps 256 --batch-size 16
+python -m vcgan.train --time-steps 256 --batch-size 16
 
 # no checkpoints, quieter logging
-python train.py --save-dir none --log-every 50
+python -m vcgan.train --save-dir none --log-every 50
 
 # odd frame counts are safe too (both networks are fully convolutional)
-python train.py --epochs 2 --time-steps 37
+python -m vcgan.train --epochs 2 --time-steps 37
 
 # vocode a sample every 5 epochs with the real HiFi-GAN (needs the checkpoint, see below)
-python train.py --render-every 5 --wav-dir samples --vocoder-dir vocoder_models/en/ljspeech/hifigan_v2
+python -m vcgan.train --render-every 5 --wav-dir samples --vocoder-dir vocoder_models/en/ljspeech/hifigan_v2
 
 # full-speed training with the vocoder switched off entirely
-python train.py --no-vocoder
+python -m vcgan.train --no-vocoder
 ```
 
 `--help` lists every option. Defaults: `epochs=20`, `data=mock`, `batch_size=8`, `time_steps=128`,
@@ -264,7 +283,7 @@ Then confirm the install (this also round-trips a real audio file so you can *li
 the checkpoint is correct):
 
 ```powershell
-python vocoder.py --check jokowi.mp3 --out probe.wav
+python -m vcgan.vocoder --check assets/audio/jokowi.mp3 --out probe.wav
 ```
 
 Alternatives, if you prefer a different rate or family (same interface, pass `--vocoder-dir`):
@@ -275,7 +294,7 @@ Alternatives, if you prefer a different rate or family (same interface, pass `--
 | `vocoder_models/en/ljspeech/multiband-melgan` | `https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/vocoder_models--en--ljspeech--multiband-melgan.zip` |
 | `vocoder_models/universal/libri-tts/fullband-melgan` | `https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/vocoder_models--universal--libri-tts--fullband-melgan.zip` |
 
-`python vocoder.py --model-dir <dir>` prints the loaded model's `sample_rate`, `hop_length` and
+`python -m vcgan.vocoder --model-dir <dir>` prints the loaded model's `sample_rate`, `hop_length` and
 `mel_bins`, so the dataset's mel extraction can be matched to whatever you install. If the
 checkpoint declares a different mel-bin count than `--mel-bins`, training stops with an explicit
 error instead of producing mismatched audio.
@@ -286,7 +305,7 @@ error instead of producing mismatched audio.
 |---|---|---|
 | content features | `[B, T, 768]` | `dataset.py`, `MockContentEncoder` |
 | speaker embedding | `[B, 256]`, L2-normalized | `dataset.py`, `MockSpeakerEncoder` |
-| target mel (ground truth) | `[B, 80, T]` | `dataset.py` |
+| target mel (ground truth) | `[B, 80, T]` | `vcgan/dataset.py` |
 | predicted mel | `[B, 80, T]` | `Generator` output |
 | discriminator logits | `[B, 1, ceil(80/2^n_layers), ceil(T/2^n_layers)]` → `[B, 1, 5, T/16]` by default | `PatchDiscriminator` |
 | waveform | `[B, 1, T * hop_length]`, `hop_length=256` for the default checkpoint | `vocoder.py` (`HiFiGANVocoder`) |

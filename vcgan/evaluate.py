@@ -13,11 +13,11 @@ Two modes, same code:
 Examples::
 
     # full evaluation on the unseen-speaker test split, with audio written out
-    python evaluate.py --checkpoint checkpoints/best.pt --split test-clean --max-utterances 50 \
+    python -m vcgan.evaluate --checkpoint checkpoints/best.pt --split test-clean --max-utterances 50 \
         --out-dir eval_out
 
     # only spectral metrics (no speaker encoder available yet)
-    python evaluate.py --checkpoint checkpoints/best.pt --max-utterances 20 --no-secs
+    python -m vcgan.evaluate --checkpoint checkpoints/best.pt --max-utterances 20 --no-secs
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from features import (
+from .features import (
     CONTENT_SOURCES,
     DEFAULT_HUBERT_DIR,
     SPEAKER_SOURCES,
@@ -41,10 +41,10 @@ from features import (
     build_content_extractor,
     build_speaker_extractor,
 )
-from libritts import DEFAULT_ROOT, LibriTTSDataset, Utterance, scan_split
-from metrics import EvaluationReport, mel_cepstral_distortion, speaker_cosine_similarity
-from models import Generator
-from vocoder import DEFAULT_MODEL_DIR, HiFiGANVocoder, load_vocoder, missing_checkpoint_help, vocoder_ready
+from .libritts import DEFAULT_ROOT, LibriTTSDataset, Utterance, scan_split
+from .metrics import EvaluationReport, mel_cepstral_distortion, speaker_cosine_similarity
+from .models import Generator
+from .vocoder import DEFAULT_MODEL_DIR, HiFiGANVocoder, load_vocoder, missing_checkpoint_help, vocoder_ready
 
 __all__ = ["build_conversion_loader", "compute_metrics", "parse_args", "main"]
 

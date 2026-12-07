@@ -30,7 +30,7 @@ print(tts.speakers)
 # TTS to a file, use a preset speaker
 tts.tts_to_file(
   text="Hello world! The quick brown fox jumps over the lazy dog.",
-  speaker_wav="sample.mp3",
+  speaker_wav="assets/audio/sample.mp3",
   language="en",
   file_path="output-2.wav"
 )

@@ -1,7 +1,7 @@
 @echo off
 setlocal enableextensions
 REM ==========================================================================
-REM  build-cache.bat  -  extract HuBERT + XTTS + F0 features ONCE, so training
+REM  scripts\2  -  extract HuBERT + XTTS + F0 features ONCE, so training
 REM                      steps no longer pay ~1 s of extraction each.
 REM
 REM  Measured on this machine: 0.90 utt/s, ~1.38 MB per utterance.
@@ -12,11 +12,11 @@ REM  It is RESUMABLE: re-running skips what is already cached, so you can grow
 REM  the cache in chunks.
 REM
 REM  Usage:
-REM      build-cache.bat                        (default 5000 utterances)
-REM      build-cache.bat --max-utterances 12000
-REM      build-cache.bat --split dev-clean --max-utterances 1000
+REM      scripts\2                        (default 5000 utterances)
+REM      scripts\2 --max-utterances 12000
+REM      scripts\2 --split dev-clean --max-utterances 1000
 REM ==========================================================================
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 set "PY=C:\Users\NP25-1\AppData\Local\miniconda3\envs\speech_recog_aol\python.exe"
 if not exist "%PY%" (
@@ -40,10 +40,10 @@ echo  Extra args: %*
 echo ==========================================================================
 echo.
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u cache.py --split train-clean-100 --max-utterances 5000 --min-seconds 4.0 --progress-every 200 %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u -m vcgan.cache --split train-clean-100 --max-utterances 5000 --min-seconds 4.0 --progress-every 200 %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
 set "RC=%ERRORLEVEL%"
 echo.
 echo Exit code: %RC%   (0 = cache complete or extended)
-echo Now train with:  train-medium.bat   (it picks up the cache automatically)
+echo Now train with:  scripts\2   (it picks up the cache automatically)
 endlocal
 exit /b %RC%

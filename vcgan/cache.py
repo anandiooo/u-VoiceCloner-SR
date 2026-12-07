@@ -28,8 +28,8 @@ Layout::
 
 Usage::
 
-    python cache.py --split train-clean-100 --max-utterances 5000      # build (resumable)
-    python train.py --data libritts --cache-dir datasets/cache/hubert-L9
+    python -m vcgan.cache --split train-clean-100 --max-utterances 5000      # build (resumable)
+    python -m vcgan.train --data libritts --cache-dir datasets/cache/hubert-L9
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from typing import Any
 
 import numpy as np
 
-from features import (
+from .features import (
     CONTENT_SOURCES,
     DEFAULT_HUBERT_DIR,
     SPEAKER_SOURCES,
@@ -50,8 +50,8 @@ from features import (
     build_speaker_extractor,
     f0_from_waveform,
 )
-from libritts import DEFAULT_ROOT, Utterance, scan_split
-from vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
+from .libritts import DEFAULT_ROOT, Utterance, scan_split
+from .vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
 
 __all__ = ["CACHE_ROOT", "cache_dir_for", "cache_file", "build_cache"]
 

@@ -4,7 +4,7 @@ Why this exists: during training, ``--render-every`` writes a random crop of a r
 the last batch, so two runs never produce comparable files. Judging "this one sounds worse" from those
 is a coin flip. This tool fixes the content:
 
-    python preview.py --checkpoint checkpoints/best.pt --utt-id 2911_12359_000018_000000
+    python -m vcgan.preview --checkpoint checkpoints/best.pt --utt-id 2911_12359_000018_000000
 
 writes, in ``--out-dir`` (default ``preview``):
 
@@ -28,10 +28,10 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from evaluate import load_generator_from_checkpoint, resolve_device
-from features import CONTENT_SOURCES, DEFAULT_HUBERT_DIR, SPEAKER_SOURCES, MissingWeightsError
-from libritts import DEFAULT_ROOT, LibriTTSDataset, Utterance, scan_split
-from vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
+from .evaluate import load_generator_from_checkpoint, resolve_device
+from .features import CONTENT_SOURCES, DEFAULT_HUBERT_DIR, SPEAKER_SOURCES, MissingWeightsError
+from .libritts import DEFAULT_ROOT, LibriTTSDataset, Utterance, scan_split
+from .vocoder import DEFAULT_MODEL_DIR, load_vocoder, missing_checkpoint_help, vocoder_ready
 
 __all__ = ["parse_args", "find_utterance", "main"]
 
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             raise SystemExit(f"enrollment utterance '{args.enrollment_utt}' not found in '{split}'")
 
-    from features import build_content_extractor, build_speaker_extractor
+    from .features import build_content_extractor, build_speaker_extractor
 
     speaker_extractor = build_speaker_extractor(
         args.speaker_source, checkpoint=args.xtts_checkpoint, device=str(device)

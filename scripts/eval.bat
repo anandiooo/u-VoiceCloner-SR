@@ -1,7 +1,7 @@
 @echo off
 setlocal enableextensions
 REM ==========================================================================
-REM  eval.bat  -  convert 20 held-out utterances and report MCD + SECS
+REM  scripts\2  -  convert 20 held-out utterances and report MCD + SECS
 REM
 REM  split      : test-clean (speakers the model never saw)
 REM  enrolment  : a DIFFERENT clip of the same target speaker (true zero-shot)
@@ -14,12 +14,12 @@ REM    eval_out\report.csv/.json MCD, mel-L1, SECS, transcript per utterance
 REM    logs\eval.log             full console output
 REM
 REM  Extra arguments are appended and override the defaults, e.g.
-REM      eval.bat --max-utterances 50
-REM      eval.bat --checkpoint checkpoints\latest.pt
-REM      eval.bat --split dev-clean
-REM      eval.bat --segment-seconds 2.0
+REM      scripts\2 --max-utterances 50
+REM      scripts\2 --checkpoint checkpoints\latest.pt
+REM      scripts\2 --split dev-clean
+REM      scripts\2 --segment-seconds 2.0
 REM ==========================================================================
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 REM --- interpreter (edit if the conda env moves) ---
 set "PY=C:\Users\NP25-1\AppData\Local\miniconda3\envs\speech_recog_aol\python.exe"
@@ -36,7 +36,7 @@ if not exist "datasets\libritts\test-clean" (
 
 if not exist "checkpoints\best.pt" (
     echo [ERROR] No checkpoint found at checkpoints\best.pt
-    echo         Train first with train-short.bat, or pass --checkpoint ^<file^>.
+    echo         Train first with scripts\2, or pass --checkpoint ^<file^>.
     exit /b 1
 )
 
@@ -59,7 +59,7 @@ echo.
 
 REM python's stderr is merged and stringified so PowerShell does not wrap it in
 REM NativeCommandError records; Tee keeps the console live and writes the log.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u evaluate.py --checkpoint checkpoints\best.pt --split test-clean --max-utterances 20 --require-enrollment --segment-seconds 4.0 --content-source hubert --speaker-source xtts --out-dir eval_out %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%PY%' -u -m vcgan.evaluate --checkpoint checkpoints\best.pt --split test-clean --max-utterances 20 --require-enrollment --segment-seconds 4.0 --content-source hubert --speaker-source xtts --out-dir eval_out %* 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath '%LOG%'; exit $LASTEXITCODE"
 set "RC=%ERRORLEVEL%"
 
 echo.

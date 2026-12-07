@@ -1,7 +1,7 @@
 # STATE — handoff for a new session
 
 Read this first. Current status, verified numbers, and the next action. Reasoning lives in
-`decision.md` → `decision2.md` → `decision3.md` → `decision4.md` → `decision5.md` → `decision6.md`
+`docs/decisions/decision1.md` → `docs/decisions/decision2.md` → `docs/decisions/decision3.md` → `docs/decisions/decision4.md` → `docs/decisions/decision5.md` → `docs/decisions/decision6.md`
 (decision6 = where you continue).
 
 ## What this project is
@@ -12,7 +12,7 @@ HuBERT content + XTTS speaker embedding + F0 → 80-bin log-mel; a real Coqui Hi
 ## Next action (start here)
 
 **Implement `--loss ralsgan` (relativistic average LSGAN).** Full plan, code sketch, cost and
-pass/fail gates: `decision6.md` §4. Short version:
+pass/fail gates: `docs/decisions/decision6.md` §4. Short version:
 
 1. `R1` add the variant in `train.py` (`adversarial_d_loss` / `adversarial_g_loss`), smoke test 2 steps.
 2. `R2` run 12k × 2 epochs with `--loss ralsgan --d-noise 0.1` (~2 h). Success = adversarial term
@@ -41,11 +41,11 @@ noise/penalty only delays it (measured). The loss shape itself is the problem.
 | `checkpoints_it5\U1\best.pt` (800 utt, 6 epochs) | 37,897 dB | alive |
 
 Be honest in the report: the best acoustic result so far comes from a run whose discriminator was
-inactive. `decision6.md` §5 says this explicitly.
+inactive. `docs/decisions/decision6.md` §5 says this explicitly.
 
 ## Quality of the 12k model (test-clean, 20 unseen-speaker utterances)
 
-| Metric | iter-3 | 12k | Gate (`decision4.md` §5.2) |
+| Metric | iter-3 | 12k | Gate (`docs/decisions/decision4.md` §5.2) |
 |---|---|---|---|
 | eval MCD | 42,705 dB | **37,190 ± 8,025 dB** | < 38 → **pass** |
 | mel L1 | 1,0783 | 0,9210 | — |
@@ -97,7 +97,7 @@ eval.bat --checkpoint checkpoints_12k\best.pt --out-dir eval_12k
 Continue a trained model instead of restarting (the batch scripts do not pass `--resume`):
 
 ```bat
-python train.py --data libritts --content-source hubert --speaker-source xtts --resume ^
+python -m vcgan.train --data libritts --content-source hubert --speaker-source xtts --resume ^
   checkpoints_12k\latest.pt --lambda-cep 5.0 --d-every 1 --lambda-spk 0.5 --epochs 2 ^
   --val-split dev-clean --val-every 1 --val-utterances 24 --save-dir checkpoints_12k_spk
 ```

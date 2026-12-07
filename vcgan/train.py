@@ -2,7 +2,7 @@
 
 Run it with no arguments::
 
-    python train.py
+    python -m vcgan.train
 
 It builds a mock dataset, the AdaIN Generator and the PatchGAN Discriminator, then trains for
 ``--epochs`` epochs while printing losses every ``--log-every`` steps.
@@ -41,21 +41,21 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from dataset import CONTENT_DIM, MEL_BINS, SPEAKER_DIM, build_dataloader
-from encoders import MockContentEncoder, MockSpeakerEncoder
-from evaluate import build_conversion_loader, compute_metrics
-from features import (
+from .dataset import CONTENT_DIM, MEL_BINS, SPEAKER_DIM, build_dataloader
+from .encoders import MockContentEncoder, MockSpeakerEncoder
+from .evaluate import build_conversion_loader, compute_metrics
+from .features import (
     CONTENT_SOURCES,
     DEFAULT_HUBERT_DIR,
     SPEAKER_SOURCES,
     XTTS_EMBED_DIM,
     MissingWeightsError,
 )
-from libritts import DEFAULT_ROOT as DEFAULT_LIBRITTS_ROOT
-from libritts import build_libritts_loader, split_summary
-from losses import SpectralDetailLoss, cepstral_loss
-from models import Generator, PatchDiscriminator, SpeakerProbe, count_parameters, init_weights
-from vocoder import DEFAULT_MODEL_DIR, HiFiGANVocoder, load_vocoder, missing_checkpoint_help, vocoder_ready
+from .libritts import DEFAULT_ROOT as DEFAULT_LIBRITTS_ROOT
+from .libritts import build_libritts_loader, split_summary
+from .losses import SpectralDetailLoss, cepstral_loss
+from .models import Generator, PatchDiscriminator, SpeakerProbe, count_parameters, init_weights
+from .vocoder import DEFAULT_MODEL_DIR, HiFiGANVocoder, load_vocoder, missing_checkpoint_help, vocoder_ready
 
 __all__ = ["parse_args", "adversarial_d_loss", "adversarial_g_loss", "feature_matching_loss", "main"]
 
@@ -92,7 +92,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--cache-dir",
         default=None,
         help=(
-            "folder of pre-extracted features (python cache.py ...). Using it removes HuBERT/XTTS/F0 "
+            "folder of pre-extracted features (python -m vcgan.cache ...). Using it removes HuBERT/XTTS/F0 "
             "from the training loop: ~85%% of the step time on CPU"
         ),
     )
